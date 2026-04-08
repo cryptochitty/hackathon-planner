@@ -1,0 +1,382 @@
+import os
+import json
+import requests
+import anthropic
+from flask import Flask, render_template, request, jsonify, send_file
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from datetime import datetime
+import io
+
+app = Flask(__name__)
+
+# ── colours ───────────────────────────────────────────────────────────────────
+C_HEADER  = "1E293B"
+C_SUB     = "334155"
+C_ACCENT  = "6366F1"
+C_GREEN   = "22C55E"
+C_BG      = "F8FAFC"
+C_WHITE   = "FFFFFF"
+
+def _fill(h): return PatternFill("solid", fgColor=h)
+def _font(bold=False, color=C_WHITE, size=11):
+    return Font(bold=bold, color=color, size=size, name="Calibri")
+def _border():
+    s = Side(style="thin", color="CBD5E1")
+    return Border(left=s, right=s, top=s, bottom=s)
+def _align(h="left", wrap=False):
+    return Alignment(horizontal=h, vertical="center", wrap_text=wrap)
+
+def sh(cell, text, bg=C_HEADER, size=12):
+    cell.value = text
+    cell.font = _font(bold=True, size=size)
+    cell.fill = _fill(bg)
+    cell.alignment = _align("center", wrap=True)
+    cell.border = _border()
+
+def ssub(cell, text, bg=C_SUB):
+    cell.value = text
+    cell.font = _font(bold=True, size=10)
+    cell.fill = _fill(bg)
+    cell.alignment = _align()
+    cell.border = _border()
+
+def slabel(cell, text):
+    cell.value = text
+    cell.font = Font(bold=True, color=C_HEADER, size=10, name="Calibri")
+    cell.fill = _fill("E2E8F0")
+    cell.alignment = _align()
+    cell.border = _border()
+
+def sval(cell, text):
+    cell.value = str(text) if text else ""
+    cell.font = Font(color="1E293B", size=10, name="Calibri")
+    cell.fill = _fill(C_BG)
+    cell.alignment = _align(wrap=True)
+    cell.border = _border()
+
+# ── prompts ───────────────────────────────────────────────────────────────────
+EXTRACT_PROMPT = """
+You are a hackathon research assistant. Given raw HTML/text from a hackathon website,
+extract and return STRICT JSON (no markdown, no code fences) with exactly this schema:
+
+{{
+  "deadlines": ["<date/event>"],
+  "themes": ["<track or theme>"],
+  "prizes": ["<prize description>"],
+  "submission_requirements": ["<requirement>"],
+  "judging_criteria": ["<criterion>"],
+  "eligibility": "<who can join>",
+  "team_size": "<allowed team size>",
+  "event_dates": "<event start-end>",
+  "location": "<online/city>",
+  "organizer": "<organizer name>",
+  "short_description": "<1-2 sentence summary>"
+}}
+
+If a field is unknown use "N/A" or [].
+
+Hackathon: {name}
+URL: {url}
+
+--- PAGE CONTENT ---
+{html}
+"""
+
+IDEAS_PROMPT = """
+You are a hackathon strategy expert. Based on the details, generate 3 winning project ideas.
+Return STRICT JSON (no markdown, no code fences):
+
+{{
+  "ideas": [
+    {{
+      "title": "...",
+      "problem": "...",
+      "solution": "...",
+      "wow_factor": "...",
+      "tech_stack": ["tech1", "tech2"],
+      "tracks": ["relevant track"]
+    }}
+  ],
+  "selected": 0,
+  "selected_reason": "why this idea wins"
+}}
+
+Hackathon details:
+{details}
+"""
+
+ASSETS_PROMPT = """
+Generate hackathon submission assets. Return STRICT JSON (no markdown, no code fences):
+
+{{
+  "readme": "full GitHub README in markdown",
+  "video_script": "60-90 second demo video script with timestamps",
+  "submission_description": "Devpost submission description 300-500 words",
+  "elevator_pitch": "30-second elevator pitch",
+  "checklist": ["required submission item 1", "item 2"]
+}}
+
+Hackathon: {name}
+Selected idea: {idea}
+Details: {details}
+"""
+
+def clean_json(text):
+    text = text.strip()
+    if text.startswith("```"):
+        parts = text.split("```")
+        text = parts[1]
+        if text.startswith("json"):
+            text = text[4:]
+    return json.loads(text.strip())
+
+def call_claude(prompt, api_key):
+    client = anthropic.Anthropic(api_key=api_key)
+    msg = client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=4096,
+        messages=[{"role": "user", "content": prompt}]
+    )
+    return clean_json(msg.content[0].text)
+
+def fetch_page(url):
+    try:
+        r = requests.get(url, timeout=15,
+                         headers={"User-Agent": "Mozilla/5.0 HackathonBot/1.0"})
+        r.raise_for_status()
+        return r.text[:40000]
+    except Exception as e:
+        return f"[Could not fetch: {e}]"
+
+# ── Excel builder ─────────────────────────────────────────────────────────────
+def build_excel(name, url, details, ideas_data, assets):
+    wb = Workbook()
+    wb.remove(wb.active)
+
+    # Sheet 1: Overview
+    ws = wb.create_sheet("📋 Overview")
+    ws.sheet_view.showGridLines = False
+    ws.column_dimensions["A"].width = 28
+    ws.column_dimensions["B"].width = 70
+    ws.merge_cells("A1:B1")
+    sh(ws["A1"], f"🏆 {name}", size=14)
+    ws.row_dimensions[1].height = 36
+    ws.merge_cells("A2:B2")
+    ws["A2"].value = url
+    ws["A2"].font = Font(color=C_ACCENT, underline="single", size=10, name="Calibri")
+    ws["A2"].fill = _fill("0F172A")
+    ws["A2"].alignment = _align("center")
+    ws.row_dimensions[2].height = 22
+
+    rows = [
+        ("OVERVIEW", None),
+        ("Organizer", details.get("organizer")),
+        ("Location", details.get("location")),
+        ("Event Dates", details.get("event_dates")),
+        ("Eligibility", details.get("eligibility")),
+        ("Team Size", details.get("team_size")),
+        ("Summary", details.get("short_description")),
+        ("DEADLINES", None),
+        *[("", dl) for dl in details.get("deadlines", [])],
+        ("THEMES / TRACKS", None),
+        *[("", t) for t in details.get("themes", [])],
+        ("PRIZES", None),
+        *[("", p) for p in details.get("prizes", [])],
+        ("SUBMISSION REQUIREMENTS", None),
+        *[("", r) for r in details.get("submission_requirements", [])],
+        ("JUDGING CRITERIA", None),
+        *[("", c) for c in details.get("judging_criteria", [])],
+    ]
+    for i, (label, value) in enumerate(rows, start=3):
+        ws.row_dimensions[i].height = 20
+        if value is None:
+            ws.merge_cells(f"A{i}:B{i}")
+            ssub(ws[f"A{i}"], f"  {label}")
+        elif label == "":
+            slabel(ws[f"A{i}"], "  •")
+            sval(ws[f"B{i}"], value)
+        else:
+            slabel(ws[f"A{i}"], f"  {label}")
+            sval(ws[f"B{i}"], value)
+
+    # Sheet 2: Ideas
+    ws2 = wb.create_sheet("💡 Ideas")
+    ws2.sheet_view.showGridLines = False
+    for col, w in zip(["A","B","C","D"], [22, 40, 40, 40]):
+        ws2.column_dimensions[col].width = w
+    ws2.merge_cells("A1:D1")
+    sh(ws2["A1"], "💡 Project Ideas & Selection", size=13)
+    ws2.row_dimensions[1].height = 32
+    for col, h in enumerate(["Field","Idea 1","Idea 2","Idea 3"], 1):
+        c = ws2.cell(row=2, column=col, value=h)
+        c.font = _font(bold=True, size=10)
+        c.fill = _fill(C_ACCENT)
+        c.alignment = _align("center")
+        c.border = _border()
+    ws2.row_dimensions[2].height = 22
+
+    ideas = ideas_data.get("ideas", [{},{},{}])
+    selected = ideas_data.get("selected", 0)
+    fields = [("Title","title"),("Problem","problem"),("Solution","solution"),
+              ("Wow Factor","wow_factor"),("Tech Stack","tech_stack"),("Tracks","tracks")]
+    for ri, (label, key) in enumerate(fields, start=3):
+        ws2.row_dimensions[ri].height = 60
+        slabel(ws2.cell(row=ri, column=1), f"  {label}")
+        for ci, idea in enumerate(ideas[:3], start=2):
+            val = idea.get(key, "")
+            if isinstance(val, list): val = "\n".join(f"• {v}" for v in val)
+            c = ws2.cell(row=ri, column=ci, value=val)
+            c.font = Font(color="1E293B", size=9, name="Calibri")
+            c.fill = _fill("EEF2FF" if (ci-2)==selected else C_BG)
+            c.alignment = _align(wrap=True)
+            c.border = _border()
+    sr = len(fields)+3
+    ws2.merge_cells(f"A{sr}:D{sr}")
+    ws2[f"A{sr}"].value = f"✅ SELECTED: Idea {selected+1}  —  {ideas_data.get('selected_reason','')}"
+    ws2[f"A{sr}"].font = Font(bold=True, color=C_WHITE, size=11, name="Calibri")
+    ws2[f"A{sr}"].fill = _fill(C_GREEN)
+    ws2[f"A{sr}"].alignment = _align(wrap=True)
+    ws2[f"A{sr}"].border = _border()
+    ws2.row_dimensions[sr].height = 40
+
+    # Sheet 3: Selected Idea
+    ws3 = wb.create_sheet("🎯 Selected Idea")
+    ws3.sheet_view.showGridLines = False
+    ws3.column_dimensions["A"].width = 22
+    ws3.column_dimensions["B"].width = 80
+    idea = ideas[selected] if selected < len(ideas) else {}
+    ws3.merge_cells("A1:B1")
+    sh(ws3["A1"], f"🎯 {idea.get('title','Selected Idea')}", bg=C_ACCENT, size=13)
+    ws3.row_dimensions[1].height = 32
+    for i, (label, value) in enumerate([
+        ("Problem", idea.get("problem","")),
+        ("Solution", idea.get("solution","")),
+        ("Wow Factor", idea.get("wow_factor","")),
+        ("Tech Stack", "\n".join(f"• {t}" for t in idea.get("tech_stack",[]))),
+        ("Tracks", "\n".join(f"• {t}" for t in idea.get("tracks",[]))),
+        ("Why Selected", ideas_data.get("selected_reason","")),
+        ("Elevator Pitch", assets.get("elevator_pitch","")),
+    ], start=2):
+        ws3.row_dimensions[i].height = 65
+        slabel(ws3[f"A{i}"], f"  {label}")
+        sval(ws3[f"B{i}"], value)
+
+    # Sheet 4: Assets
+    ws4 = wb.create_sheet("📝 Assets")
+    ws4.sheet_view.showGridLines = False
+    ws4.column_dimensions["A"].width = 22
+    ws4.column_dimensions["B"].width = 100
+    ws4.merge_cells("A1:B1")
+    sh(ws4["A1"], "📝 Submission Assets", size=13)
+    ws4.row_dimensions[1].height = 32
+    row = 2
+    for label, key in [("GitHub README","readme"),
+                        ("Demo Video Script","video_script"),
+                        ("Submission Description","submission_description")]:
+        ws4.merge_cells(f"A{row}:B{row}")
+        ssub(ws4[f"A{row}"], f"  {label}")
+        ws4.row_dimensions[row].height = 24
+        row += 1
+        for line in assets.get(key,"").split("\n"):
+            slabel(ws4[f"A{row}"], "")
+            sval(ws4[f"B{row}"], line)
+            ws4.row_dimensions[row].height = 18
+            row += 1
+        row += 1
+
+    # Sheet 5: Checklist
+    ws5 = wb.create_sheet("✅ Checklist")
+    ws5.sheet_view.showGridLines = False
+    ws5.column_dimensions["A"].width = 6
+    ws5.column_dimensions["B"].width = 80
+    ws5.merge_cells("A1:B1")
+    sh(ws5["A1"], "✅ Submission Checklist", size=13)
+    ws5.row_dimensions[1].height = 32
+    standard = [
+        "Project title and tagline written",
+        "Team member profiles linked on Devpost",
+        "GitHub repository set to public",
+        "Demo video uploaded (YouTube / Loom)",
+        "Working live demo URL added",
+        "Submission description filled in",
+        "Correct tracks / categories selected",
+        "All required Devpost fields completed",
+        "Submitted before deadline",
+    ]
+    items = list(dict.fromkeys(assets.get("checklist",[]) + standard))
+    for i, item in enumerate(items, start=2):
+        ws5[f"A{i}"].value = "⬜"
+        ws5[f"A{i}"].font = Font(size=12, name="Calibri")
+        ws5[f"A{i}"].alignment = _align("center")
+        ws5[f"A{i}"].border = _border()
+        ws5[f"A{i}"].fill = _fill(C_BG)
+        sval(ws5[f"B{i}"], item)
+        ws5.row_dimensions[i].height = 22
+    note = len(items)+3
+    ws5.merge_cells(f"A{note}:B{note}")
+    ws5[f"A{note}"].value = "💡 Tip: Change ⬜ to ✅ in column A as you complete each item."
+    ws5[f"A{note}"].font = Font(italic=True, color="64748B", size=9, name="Calibri")
+    ws5[f"A{note}"].alignment = _align()
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf
+
+# ── routes ────────────────────────────────────────────────────────────────────
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+@app.route("/api/generate", methods=["POST"])
+def generate():
+    data = request.json
+    name    = data.get("name", "").strip()
+    url     = data.get("url", "").strip()
+    api_key = data.get("api_key", "").strip() or os.environ.get("ANTHROPIC_API_KEY", "")
+
+    if not name or not url:
+        return jsonify({"error": "Hackathon name and URL are required."}), 400
+    if not api_key:
+        return jsonify({"error": "Anthropic API key is required."}), 400
+
+    try:
+        html    = fetch_page(url)
+        details = call_claude(EXTRACT_PROMPT.format(name=name, url=url, html=html), api_key)
+        ideas   = call_claude(IDEAS_PROMPT.format(details=json.dumps(details)), api_key)
+        sel_idx = ideas.get("selected", 0)
+        sel_idea = ideas["ideas"][sel_idx] if ideas.get("ideas") else {}
+        assets  = call_claude(ASSETS_PROMPT.format(
+            name=name,
+            idea=json.dumps(sel_idea),
+            details=json.dumps(details)
+        ), api_key)
+        return jsonify({"details": details, "ideas": ideas, "assets": assets})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/api/download", methods=["POST"])
+def download():
+    data       = request.json
+    name       = data.get("name", "Hackathon")
+    url        = data.get("url", "")
+    details    = data.get("details", {})
+    ideas_data = data.get("ideas", {})
+    assets     = data.get("assets", {})
+
+    try:
+        buf = build_excel(name, url, details, ideas_data, assets)
+        safe = "".join(c if c.isalnum() else "_" for c in name)
+        ts   = datetime.now().strftime("%Y%m%d_%H%M")
+        return send_file(
+            buf,
+            as_attachment=True,
+            download_name=f"{safe}_{ts}.xlsx",
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5000)

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hackathon Planner AI</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #334155;
+      --accent: #6366f1;
+      --accent2: #818cf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── header ── */
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 40px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header .logo { font-size: 2rem; }
+    header h1 { font-size: 1.4rem; font-weight: 700; }
+    header span { color: var(--accent2); }
+    header p { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+
+    /* ── layout ── */
+    .container { max-width: 1200px; margin: 0 auto; padding: 36px 24px; }
+    .grid { display: grid; grid-template-columns: 380px 1fr; gap: 28px; align-items: start; }
+    @media(max-width:900px){ .grid { grid-template-columns: 1fr; } }
+
+    /* ── card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+    }
+    .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+
+    /* ── form ── */
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
+    input, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color .2s;
+      font-family: inherit;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 70px; }
+    .field { margin-bottom: 18px; }
+    .hint { font-size: 0.74rem; color: var(--muted); margin-top: 5px; }
+
+    /* ── button ── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+      font-family: inherit;
+    }
+    .btn-primary { background: var(--accent); color: white; width: 100%; justify-content: center; }
+    .btn-primary:hover { background: #4f46e5; }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-download { background: var(--green); color: white; width: 100%; justify-content: center; margin-top: 14px; }
+    .btn-download:hover { background: #16a34a; }
+
+    /* ── progress ── */
+    .progress-wrap { margin: 20px 0; display: none; }
+    .progress-bar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width .4s; }
+    .steps { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .step { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; color: var(--muted); }
+    .step .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; transition: background .3s; }
+    .step.active .dot { background: var(--accent); }
+    .step.done .dot { background: var(--green); }
+    .step.active { color: var(--accent2); }
+    .step.done { color: var(--green); }
+
+    /* ── error ── */
+    .error-box { background: #450a0a; border: 1px solid var(--red); border-radius: 8px; padding: 12px 16px; font-size: 0.85rem; color: #fca5a5; margin-top: 14px; display: none; }
+
+    /* ── results ── */
+    .results { display: none; }
+    .tab-bar { display: flex; gap: 4px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab {
+      padding: 7px 16px; border-radius: 6px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); font-size: 0.82rem;
+      cursor: pointer; transition: all .2s; font-family: inherit;
+    }
+    .tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── info table ── */
+    .info-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .info-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .info-table td:first-child { color: var(--muted); width: 38%; font-weight: 500; white-space: nowrap; }
+    .info-table tr:last-child td { border-bottom: none; }
+
+    /* ── tag ── */
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .tag { background: var(--surface2); color: var(--accent2); border-radius: 5px; padding: 3px 10px; font-size: 0.76rem; font-weight: 500; }
+    .tag.green { background: #052e16; color: var(--green); }
+    .tag.yellow { background: #422006; color: var(--yellow); }
+
+    /* ── idea cards ── */
+    .ideas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .idea-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px; transition: border-color .2s;
+    }
+    .idea-card.selected { border-color: var(--green); background: #052e16; }
+    .idea-card h3 { font-size: 0.95rem; margin-bottom: 10px; }
+    .idea-card .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; margin-bottom: 8px; }
+    .idea-card .badge.selected { background: var(--green); color: #fff; }
+    .idea-card .badge.alt { background: var(--surface2); color: var(--muted); }
+    .idea-meta { font-size: 0.8rem; color: var(--muted); margin: 6px 0 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    .idea-val { font-size: 0.82rem; line-height: 1.5; }
+
+    /* ── asset text ── */
+    .asset-block {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 18px; font-size: 0.82rem; line-height: 1.7; white-space: pre-wrap;
+      font-family: 'Fira Code', 'Courier New', monospace; max-height: 480px; overflow-y: auto;
+    }
+    .asset-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+
+    /* ── checklist ── */
+    .checklist { display: flex; flex-direction: column; gap: 8px; }
+    .check-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; cursor: pointer; transition: background .2s; }
+    .check-item:hover { background: var(--surface2); }
+    .check-item input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--green); flex-shrink: 0; cursor: pointer; }
+    .check-item.checked { background: #052e16; border-color: var(--green); color: var(--green); }
+    .check-item label { cursor: pointer; flex: 1; }
+
+    /* ── scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<header>
+  <div class="logo">🏆</div>
+  <div>
+    <h1>Hackathon Planner <span>AI</span></h1>
+    <p>Paste a hackathon URL — get ideas, assets, and an Excel planner in seconds</p>
+  </div>
+</header>
+
+<div class="container">
+  <div class="grid">
+
+    <!-- ── sidebar ── -->
+    <div>
+      <div class="card">
+        <h2>⚡ Generate Plan</h2>
+
+        <div class="field">
+          <label>Hackathon Name</label>
+          <input id="name" type="text" placeholder="e.g. ETHGlobal Bangkok 2025" />
+        </div>
+        <div class="field">
+          <label>Hackathon Website URL</label>
+          <input id="url" type="url" placeholder="https://ethglobal.com/events/..." />
+        </div>
+        <div class="field">
+          <label>Anthropic API Key</label>
+          <input id="apiKey" type="password" placeholder="sk-ant-..." />
+          <div class="hint">Key is never stored — used only for this request.</div>
+        </div>
+
+        <button class="btn btn-primary" id="generateBtn" onclick="generate()">
+          <span id="btnIcon">🚀</span> <span id="btnText">Generate Plan</span>
+        </button>
+
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+          <div class="steps" id="steps">
+            <div class="step" id="s1"><div class="dot"></div>Fetching hackathon page…</div>
+            <div class="step" id="s2"><div class="dot"></div>Extracting details with AI…</div>
+            <div class="step" id="s3"><div class="dot"></div>Generating project ideas…</div>
+            <div class="step" id="s4"><div class="dot"></div>Creating submission assets…</div>
+            <div class="step" id="s5"><div class="dot"></div>Done!</div>
+          </div>
+        </div>
+
+        <div class="error-box" id="errorBox"></div>
+
+        <button class="btn btn-download" id="downloadBtn" onclick="downloadExcel()" style="display:none">
+          📥 Download Excel Planner
+        </button>
+      </div>
+    </div>
+
+    <!-- ── main results ── -->
+    <div class="results" id="results">
+      <div class="tab-bar">
+        <button class="tab active" onclick="switchTab('overview',this)">📋 Overview</button>
+        <button class="tab" onclick="switchTab('ideas',this)">💡 Ideas</button>
+        <button class="tab" onclick="switchTab('pitch',this)">🎯 Pitch</button>
+        <button class="tab" onclick="switchTab('readme',this)">📝 README</button>
+        <button class="tab" onclick="switchTab('video',this)">🎬 Video Script</button>
+        <button class="tab" onclick="switchTab('submission',this)">📤 Submission</button>
+        <button class="tab" onclick="switchTab('checklist',this)">✅ Checklist</button>
+      </div>
+
+      <!-- Overview -->
+      <div class="tab-content active" id="tab-overview">
+        <div class="card">
+          <h2>📋 Hackathon Overview</h2>
+          <table class="info-table" id="overviewTable"></table>
+        </div>
+      </div>
+
+      <!-- Ideas -->
+      <div class="tab-content" id="tab-ideas">
+        <div class="card">
+          <h2>💡 Project Ideas</h2>
+          <div class="ideas-grid" id="ideasGrid"></div>
+        </div>
+      </div>
+
+      <!-- Pitch -->
+      <div class="tab-content" id="tab-pitch">
+        <div class="card">
+          <h2>🎯 Elevator Pitch</h2>
+          <div class="asset-block" id="pitchBlock"></div>
+        </div>
+      </div>
+
+      <!-- README -->
+      <div class="tab-content" id="tab-readme">
+        <div class="card">
+          <h2>📝 GitHub README</h2>
+          <div class="asset-block" id="readmeBlock"></div>
+        </div>
+      </div>
+
+      <!-- Video Script -->
+      <div class="tab-content" id="tab-video">
+        <div class="card">
+          <h2>🎬 Demo Video Script</h2>
+          <div class="asset-block" id="videoBlock"></div>
+        </div>
+      </div>
+
+      <!-- Submission -->
+      <div class="tab-content" id="tab-submission">
+        <div class="card">
+          <h2>📤 Submission Description</h2>
+          <div class="asset-block" id="submissionBlock"></div>
+        </div>
+      </div>
+
+      <!-- Checklist -->
+      <div class="tab-content" id="tab-checklist">
+        <div class="card">
+          <h2>✅ Submission Checklist</h2>
+          <div class="checklist" id="checklistDiv"></div>
+        </div>
+      </div>
+    </div><!-- /results -->
+
+  </div>
+</div>
+
+<script>
+let savedData = null;
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function setStep(n) {
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById('s' + i);
+    el.classList.remove('active','done');
+    if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
+  }
+  document.getElementById('progressFill').style.width = ((n-1)/4*100) + '%';
+}
+
+async function generate() {
+  const name   = document.getElementById('name').value.trim();
+  const url    = document.getElementById('url').value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+
+  if (!name || !url || !apiKey) {
+    showError('Please fill in all fields.');
+    return;
+  }
+
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  document.getElementById('btnIcon').textContent = '⏳';
+  document.getElementById('btnText').textContent  = 'Generating…';
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('downloadBtn').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  setStep(1);
+
+  // simulate step progression while waiting
+  let stepInterval = null;
+  let currentStep = 1;
+  stepInterval = setInterval(() => {
+    if (currentStep < 4) { currentStep++; setStep(currentStep); }
+  }, 8000);
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, url, api_key: apiKey })
+    });
+    clearInterval(stepInterval);
+    const data = await res.json();
+    if (!res.ok) { showError(data.error || 'Unknown error'); resetBtn(); return; }
+
+    setStep(5);
+    document.getElementById('progressFill').style.width = '100%';
+    savedData = { name, url, details: data.details, ideas: data.ideas, assets: data.assets };
+    renderResults(data, name);
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('downloadBtn').style.display = 'flex';
+  } catch (e) {
+    clearInterval(stepInterval);
+    showError('Network error: ' + e.message);
+  }
+  resetBtn();
+}
+
+function resetBtn() {
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = false;
+  document.getElementById('btnIcon').textContent = '🚀';
+  document.getElementById('btnText').textContent  = 'Generate Plan';
+}
+
+function showError(msg) {
+  const box = document.getElementById('errorBox');
+  box.textContent = '❌ ' + msg;
+  box.style.display = 'block';
+  document.getElementById('progressWrap').style.display = 'none';
+}
+
+function renderResults(data, name) {
+  const d = data.details;
+  const ideas = data.ideas;
+  const assets = data.assets;
+
+  // Overview table
+  const rows = [
+    ['Organizer', d.organizer], ['Location', d.location],
+    ['Event Dates', d.event_dates], ['Team Size', d.team_size],
+    ['Eligibility', d.eligibility], ['Summary', d.short_description],
+    ['Deadlines', (d.deadlines||[]).join(' · ')],
+    ['Themes', tagsHtml(d.themes, '')],
+    ['Prizes', (d.prizes||[]).join(' | ')],
+    ['Requirements', (d.submission_requirements||[]).join(' | ')],
+    ['Judging', (d.judging_criteria||[]).join(' | ')],
+  ];
+  document.getElementById('overviewTable').innerHTML = rows.map(([k,v]) =>
+    `<tr><td>${k}</td><td>${v||'N/A'}</td></tr>`).join('');
+
+  // Ideas
+  const sel = ideas.selected ?? 0;
+  document.getElementById('ideasGrid').innerHTML = (ideas.ideas||[]).map((idea, i) => `
+    <div class="idea-card ${i===sel?'selected':''}">
+      <div class="badge ${i===sel?'selected':'alt'}">${i===sel?'✅ SELECTED':'Idea '+(i+1)}</div>
+      <h3>${idea.title||''}</h3>
+      <div class="idea-meta">Problem</div><div class="idea-val">${idea.problem||''}</div>
+      <div class="idea-meta">Solution</div><div class="idea-val">${idea.solution||''}</div>
+      <div class="idea-meta">Wow Factor</div><div class="idea-val">${idea.wow_factor||''}</div>
+      <div class="idea-meta">Tech Stack</div>
+      <div class="tags">${(idea.tech_stack||[]).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+      <div class="idea-meta">Tracks</div>
+      <div class="tags">${(idea.tracks||[]).map(t=>`<span class="tag green">${t}</span>`).join('')}</div>
+    </div>`).join('');
+
+  // Assets
+  document.getElementById('pitchBlock').textContent       = assets.elevator_pitch || '';
+  document.getElementById('readmeBlock').textContent      = assets.readme || '';
+  document.getElementById('videoBlock').textContent       = assets.video_script || '';
+  document.getElementById('submissionBlock').textContent  = assets.submission_description || '';
+
+  // Checklist
+  const std = [
+    'Project title and tagline written',
+    'Team member profiles linked on Devpost',
+    'GitHub repository set to public',
+    'Demo video uploaded (YouTube / Loom)',
+    'Working live demo URL added',
+    'Submission description filled in',
+    'Correct tracks / categories selected',
+    'All required Devpost fields completed',
+    'Submitted before deadline',
+  ];
+  const all = [...new Set([...(assets.checklist||[]), ...std])];
+  document.getElementById('checklistDiv').innerHTML = all.map((item, i) => `
+    <div class="check-item" id="ci${i}" onclick="toggleCheck(${i})">
+      <input type="checkbox" id="cb${i}" />
+      <label for="cb${i}">${item}</label>
+    </div>`).join('');
+}
+
+function tagsHtml(arr, cls) {
+  if (!arr||!arr.length) return 'N/A';
+  return arr.map(t=>`<span class="tag ${cls}">${t}</span>`).join(' ');
+}
+
+function toggleCheck(i) {
+  const cb = document.getElementById('cb'+i);
+  const ci = document.getElementById('ci'+i);
+  cb.checked = !cb.checked;
+  ci.classList.toggle('checked', cb.checked);
+}
+
+async function downloadExcel() {
+  if (!savedData) return;
+  const res = await fetch('/api/download', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(savedData)
+  });
+  if (!res.ok) { alert('Download failed'); return; }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = savedData.name.replace(/\s+/g,'_') + '_plan.xlsx';
+  a.click();
+}
+</script>
+</body>
+</html>
