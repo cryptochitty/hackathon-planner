@@ -380,70 +380,168 @@ def download():
         return jsonify({"error": str(e)}), 500
 
 # ── discover sources ──────────────────────────────────────────────────────────
-DISCOVER_SOURCES = [
-    {"name": "Devpost",    "url": "https://devpost.com/hackathons?order_by=deadline"},
-    {"name": "Lablab.ai",  "url": "https://lablab.ai/event"},
-    {"name": "ETHGlobal",  "url": "https://ethglobal.com/events"},
-    {"name": "MLH",        "url": "https://mlh.io/seasons/2025/events"},
-    {"name": "DoraHacks",  "url": "https://dorahacks.io/hackathon"},
-]
+CATEGORIZE_PROMPT = """
+Classify the following hackathon as "AI", "Web3", or "Other" based on its name, description and tags.
+- AI: machine learning, LLM, generative AI, computer vision, NLP, data science
+- Web3: blockchain, crypto, DeFi, NFT, smart contracts, Ethereum, Solana, DAO
+- Other: everything else
 
-DISCOVER_PROMPT = """
-You are a hackathon aggregator. Extract all hackathons visible in this webpage HTML
-and classify each as "AI", "Web3", or "Other".
+Return STRICT JSON (no markdown): {{"category": "AI"}} or {{"category": "Web3"}} or {{"category": "Other"}}
 
-Return STRICT JSON (no markdown, no code fences):
-{{
-  "hackathons": [
-    {{
-      "name": "Hackathon Name",
-      "url": "https://...",
-      "deadline": "YYYY-MM-DD or description",
-      "prize": "prize pool or N/A",
-      "category": "AI" or "Web3" or "Other",
-      "tags": ["tag1", "tag2"],
-      "location": "Online or City",
-      "description": "1 sentence summary"
-    }}
-  ]
-}}
-
-Source: {source}
-URL: {url}
-
---- PAGE CONTENT ---
-{html}
+Hackathon: {name}
+Description: {description}
+Tags: {tags}
 """
 
-def discover_hackathons(api_key):
-    all_hackathons = []
-    for source in DISCOVER_SOURCES:
-        try:
-            html = fetch_page(source["url"])
-            result = call_claude(
-                DISCOVER_PROMPT.format(
-                    source=source["name"],
-                    url=source["url"],
-                    html=html
-                ),
-                api_key
-            )
-            items = result.get("hackathons", [])
-            for item in items:
-                item["source"] = source["name"]
-            all_hackathons.extend(items)
-        except Exception as e:
-            print(f"Error scraping {source['name']}: {e}")
-            continue
+import re
 
-    # deduplicate by name
-    seen = set()
-    unique = []
-    for h in all_hackathons:
+def fetch_devpost(pages=4):
+    """Fetch hackathons from Devpost public JSON API."""
+    items = []
+    for page in range(1, pages + 1):
+        try:
+            url = f"https://devpost.com/api/hackathons?order_by=deadline&page={page}"
+            r = requests.get(url, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"}, timeout=15)
+            r.raise_for_status()
+            data = r.json()
+            hackathons = data.get("hackathons", [])
+            if not hackathons:
+                break
+            for h in hackathons:
+                # strip HTML from prize_amount
+                prize_raw = h.get("prize_amount") or ""
+                prize = re.sub(r"<[^>]+>", "", str(prize_raw)).strip() or "N/A"
+                items.append({
+                    "name":        h.get("title", ""),
+                    "url":         h.get("url", ""),
+                    "deadline":    h.get("submission_period_dates") or h.get("time_left_to_submission") or "N/A",
+                    "prize":       prize,
+                    "location":    h.get("displayed_location", {}).get("location", "Online"),
+                    "description": h.get("tagline", ""),
+                    "tags":        [t.get("name", "") for t in h.get("themes", [])],
+                    "source":      "Devpost",
+                })
+        except Exception as e:
+            print(f"Devpost page {page} error: {e}")
+            break
+    return items
+
+def fetch_devpost_ai():
+    """Devpost filtered for AI/ML hackathons."""
+    items = []
+    try:
+        url = "https://devpost.com/api/hackathons?order_by=deadline&themes[]=Machine%20Learning%2FAI&page=1"
+        r = requests.get(url, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"}, timeout=15)
+        r.raise_for_status()
+        for h in r.json().get("hackathons", []):
+            prize_raw = h.get("prize_amount") or ""
+            prize = re.sub(r"<[^>]+>", "", str(prize_raw)).strip() or "N/A"
+            items.append({
+                "name":        h.get("title", ""),
+                "url":         h.get("url", ""),
+                "deadline":    h.get("submission_period_dates") or "N/A",
+                "prize":       prize,
+                "location":    h.get("displayed_location", {}).get("location", "Online"),
+                "description": h.get("tagline", ""),
+                "tags":        [t.get("name", "") for t in h.get("themes", [])],
+                "source":      "Devpost",
+                "category":    "AI",
+            })
+    except Exception as e:
+        print(f"Devpost AI filter error: {e}")
+    return items
+
+def fetch_devpost_web3():
+    """Devpost filtered for blockchain/web3 hackathons."""
+    items = []
+    try:
+        url = "https://devpost.com/api/hackathons?order_by=deadline&themes[]=Blockchain&page=1"
+        r = requests.get(url, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"}, timeout=15)
+        r.raise_for_status()
+        for h in r.json().get("hackathons", []):
+            prize_raw = h.get("prize_amount") or ""
+            prize = re.sub(r"<[^>]+>", "", str(prize_raw)).strip() or "N/A"
+            items.append({
+                "name":        h.get("title", ""),
+                "url":         h.get("url", ""),
+                "deadline":    h.get("submission_period_dates") or "N/A",
+                "prize":       prize,
+                "location":    h.get("displayed_location", {}).get("location", "Online"),
+                "description": h.get("tagline", ""),
+                "tags":        [t.get("name", "") for t in h.get("themes", [])],
+                "source":      "Devpost",
+                "category":    "Web3",
+            })
+    except Exception as e:
+        print(f"Devpost Web3 filter error: {e}")
+    return items
+
+def fetch_ethglobal_html():
+    """Scrape ETHGlobal events page."""
+    items = []
+    try:
+        r = requests.get("https://ethglobal.com/events", headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+        r.raise_for_status()
+        # Extract event slugs and names from HTML
+        names = re.findall(r'<h\d[^>]*>\s*([^<]{5,80})\s*</h\d>', r.text)
+        slugs = re.findall(r'href=["\']/(events/[a-z0-9\-]+)["\']', r.text)
+        slugs = list(dict.fromkeys(slugs))  # deduplicate
+        for slug in slugs[:15]:
+            name = slug.replace("events/", "").replace("-", " ").title()
+            items.append({
+                "name":        f"ETHGlobal {name}",
+                "url":         f"https://ethglobal.com/{slug}",
+                "deadline":    "N/A",
+                "prize":       "N/A",
+                "location":    "Online / In-person",
+                "description": "ETHGlobal Web3 hackathon",
+                "tags":        ["Web3", "Ethereum", "Blockchain"],
+                "source":      "ETHGlobal",
+                "category":    "Web3",
+            })
+    except Exception as e:
+        print(f"ETHGlobal error: {e}")
+    return items
+
+def categorize(hackathon, api_key):
+    """Use Claude to classify one hackathon."""
+    try:
+        result = call_claude(
+            CATEGORIZE_PROMPT.format(
+                name=hackathon.get("name",""),
+                description=hackathon.get("description",""),
+                tags=", ".join(hackathon.get("tags",[]))
+            ),
+            api_key
+        )
+        return result.get("category", "Other")
+    except:
+        return "Other"
+
+def discover_hackathons(api_key):
+    all_items = []
+
+    # Pre-categorized sources (no Claude call needed)
+    all_items.extend(fetch_devpost_ai())    # AI category
+    all_items.extend(fetch_devpost_web3())  # Web3 category
+    all_items.extend(fetch_ethglobal_html()) # Web3 category
+
+    # General Devpost (needs categorization)
+    all_items.extend(fetch_devpost(pages=3))
+
+    # Deduplicate by name
+    seen, unique = set(), []
+    for h in all_items:
         key = h.get("name", "").lower().strip()
         if key and key not in seen:
             seen.add(key)
             unique.append(h)
+
+    # Categorize with Claude only items without a category
+    for h in unique:
+        if "category" not in h:
+            h["category"] = categorize(h, api_key)
+
     return unique
 
 def build_discover_excel(hackathons):
