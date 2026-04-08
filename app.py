@@ -379,5 +379,200 @@ def download():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+# ── discover sources ──────────────────────────────────────────────────────────
+DISCOVER_SOURCES = [
+    {"name": "Devpost",    "url": "https://devpost.com/hackathons?order_by=deadline"},
+    {"name": "Lablab.ai",  "url": "https://lablab.ai/event"},
+    {"name": "ETHGlobal",  "url": "https://ethglobal.com/events"},
+    {"name": "MLH",        "url": "https://mlh.io/seasons/2025/events"},
+    {"name": "DoraHacks",  "url": "https://dorahacks.io/hackathon"},
+]
+
+DISCOVER_PROMPT = """
+You are a hackathon aggregator. Extract all hackathons visible in this webpage HTML
+and classify each as "AI", "Web3", or "Other".
+
+Return STRICT JSON (no markdown, no code fences):
+{{
+  "hackathons": [
+    {{
+      "name": "Hackathon Name",
+      "url": "https://...",
+      "deadline": "YYYY-MM-DD or description",
+      "prize": "prize pool or N/A",
+      "category": "AI" or "Web3" or "Other",
+      "tags": ["tag1", "tag2"],
+      "location": "Online or City",
+      "description": "1 sentence summary"
+    }}
+  ]
+}}
+
+Source: {source}
+URL: {url}
+
+--- PAGE CONTENT ---
+{html}
+"""
+
+def discover_hackathons(api_key):
+    all_hackathons = []
+    for source in DISCOVER_SOURCES:
+        try:
+            html = fetch_page(source["url"])
+            result = call_claude(
+                DISCOVER_PROMPT.format(
+                    source=source["name"],
+                    url=source["url"],
+                    html=html
+                ),
+                api_key
+            )
+            items = result.get("hackathons", [])
+            for item in items:
+                item["source"] = source["name"]
+            all_hackathons.extend(items)
+        except Exception as e:
+            print(f"Error scraping {source['name']}: {e}")
+            continue
+
+    # deduplicate by name
+    seen = set()
+    unique = []
+    for h in all_hackathons:
+        key = h.get("name", "").lower().strip()
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(h)
+    return unique
+
+def build_discover_excel(hackathons):
+    wb = Workbook()
+    wb.remove(wb.active)
+
+    ai_hacks    = [h for h in hackathons if h.get("category") == "AI"]
+    web3_hacks  = [h for h in hackathons if h.get("category") == "Web3"]
+    other_hacks = [h for h in hackathons if h.get("category") == "Other"]
+
+    for label, items, color in [
+        ("🤖 AI Hackathons",   ai_hacks,    "6366F1"),
+        ("⛓️ Web3 Hackathons", web3_hacks,  "F59E0B"),
+        ("📦 Other",           other_hacks, "64748B"),
+    ]:
+        if not items:
+            continue
+        ws = wb.create_sheet(label)
+        ws.sheet_view.showGridLines = False
+
+        # column widths
+        col_widths = [35, 50, 18, 18, 25, 20, 55]
+        for i, w in enumerate(col_widths, 1):
+            ws.column_dimensions[get_column_letter(i)].width = w
+
+        # title
+        ws.merge_cells("A1:G1")
+        ws["A1"].value = label
+        ws["A1"].font = Font(bold=True, color="FFFFFF", size=14, name="Calibri")
+        ws["A1"].fill = _fill(color)
+        ws["A1"].alignment = _align("center")
+        ws["A1"].border = _border()
+        ws.row_dimensions[1].height = 34
+
+        # header row
+        headers = ["Name", "URL", "Deadline", "Prize", "Tags", "Location", "Description"]
+        for ci, h in enumerate(headers, 1):
+            c = ws.cell(row=2, column=ci, value=h)
+            c.font = Font(bold=True, color="FFFFFF", size=10, name="Calibri")
+            c.fill = _fill(C_SUB)
+            c.alignment = _align("center")
+            c.border = _border()
+        ws.row_dimensions[2].height = 22
+
+        # data rows
+        for ri, hack in enumerate(items, start=3):
+            ws.row_dimensions[ri].height = 48
+            row_data = [
+                hack.get("name", ""),
+                hack.get("url", ""),
+                hack.get("deadline", ""),
+                hack.get("prize", ""),
+                ", ".join(hack.get("tags", [])),
+                hack.get("location", ""),
+                hack.get("description", ""),
+            ]
+            bg = C_BG if ri % 2 == 0 else "EEF2FF"
+            for ci, val in enumerate(row_data, 1):
+                c = ws.cell(row=ri, column=ci, value=val)
+                c.font = Font(color="1E293B", size=9, name="Calibri")
+                c.fill = _fill(bg)
+                c.alignment = _align(wrap=True)
+                c.border = _border()
+
+    # Summary sheet
+    ws_sum = wb.create_sheet("📊 Summary", 0)
+    ws_sum.sheet_view.showGridLines = False
+    ws_sum.column_dimensions["A"].width = 28
+    ws_sum.column_dimensions["B"].width = 20
+
+    ws_sum.merge_cells("A1:B1")
+    ws_sum["A1"].value = "🏆 Hackathon Discovery Summary"
+    ws_sum["A1"].font = Font(bold=True, color="FFFFFF", size=14, name="Calibri")
+    ws_sum["A1"].fill = _fill(C_HEADER)
+    ws_sum["A1"].alignment = _align("center")
+    ws_sum["A1"].border = _border()
+    ws_sum.row_dimensions[1].height = 34
+
+    summary_rows = [
+        ("Total Hackathons Found", len(hackathons)),
+        ("🤖 AI Hackathons",       len(ai_hacks)),
+        ("⛓️ Web3 Hackathons",     len(web3_hacks)),
+        ("📦 Other",               len(other_hacks)),
+        ("Generated On",           datetime.now().strftime("%Y-%m-%d %H:%M")),
+    ]
+    for i, (label, val) in enumerate(summary_rows, start=2):
+        slabel(ws_sum[f"A{i}"], f"  {label}")
+        sval(ws_sum[f"B{i}"], str(val))
+        ws_sum.row_dimensions[i].height = 24
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf
+
+from openpyxl.utils import get_column_letter
+
+@app.route("/api/discover", methods=["POST"])
+def discover():
+    data    = request.json
+    api_key = data.get("api_key", "").strip() or os.environ.get("ANTHROPIC_API_KEY", "")
+    if not api_key:
+        return jsonify({"error": "Anthropic API key is required."}), 400
+    try:
+        hackathons = discover_hackathons(api_key)
+        return jsonify({
+            "hackathons": hackathons,
+            "ai":    [h for h in hackathons if h.get("category") == "AI"],
+            "web3":  [h for h in hackathons if h.get("category") == "Web3"],
+            "other": [h for h in hackathons if h.get("category") == "Other"],
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/api/discover/download", methods=["POST"])
+def discover_download():
+    data       = request.json
+    hackathons = data.get("hackathons", [])
+    try:
+        buf = build_discover_excel(hackathons)
+        ts  = datetime.now().strftime("%Y%m%d_%H%M")
+        return send_file(
+            buf,
+            as_attachment=True,
+            download_name=f"hackathons_{ts}.xlsx",
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

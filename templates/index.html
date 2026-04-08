@@ -6,93 +6,66 @@
   <title>Hackathon Planner AI</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface2: #334155;
-      --accent: #6366f1;
-      --accent2: #818cf8;
-      --green: #22c55e;
-      --yellow: #eab308;
-      --red: #ef4444;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --border: #334155;
-      --radius: 12px;
+      --bg: #0f172a; --surface: #1e293b; --surface2: #334155;
+      --accent: #6366f1; --accent2: #818cf8;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #334155; --radius: 12px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Inter', system-ui, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-    }
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
 
-    /* ── header ── */
     header {
       background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
       border-bottom: 1px solid var(--border);
-      padding: 20px 40px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
+      padding: 20px 40px; display: flex; align-items: center; gap: 14px;
     }
     header .logo { font-size: 2rem; }
     header h1 { font-size: 1.4rem; font-weight: 700; }
     header span { color: var(--accent2); }
     header p { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
 
-    /* ── layout ── */
+    /* ── page tabs ── */
+    .page-nav { display: flex; gap: 0; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .page-tab {
+      padding: 14px 28px; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; border: none; background: transparent; color: var(--muted);
+      border-bottom: 3px solid transparent; transition: all .2s; font-family: inherit;
+    }
+    .page-tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+    .page { display: none; }
+    .page.active { display: block; }
+
     .container { max-width: 1200px; margin: 0 auto; padding: 36px 24px; }
     .grid { display: grid; grid-template-columns: 380px 1fr; gap: 28px; align-items: start; }
     @media(max-width:900px){ .grid { grid-template-columns: 1fr; } }
 
-    /* ── card ── */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 28px;
-    }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; }
     .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
 
-    /* ── form ── */
     label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
     input, textarea {
-      width: 100%;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--text);
-      font-size: 0.9rem;
-      padding: 10px 14px;
-      outline: none;
-      transition: border-color .2s;
-      font-family: inherit;
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-size: 0.9rem; padding: 10px 14px;
+      outline: none; transition: border-color .2s; font-family: inherit;
     }
     input:focus, textarea:focus { border-color: var(--accent); }
-    textarea { resize: vertical; min-height: 70px; }
     .field { margin-bottom: 18px; }
     .hint { font-size: 0.74rem; color: var(--muted); margin-top: 5px; }
 
-    /* ── button ── */
     .btn {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 12px 22px;
-      border-radius: 8px;
-      border: none;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all .2s;
-      font-family: inherit;
+      padding: 12px 22px; border-radius: 8px; border: none;
+      font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all .2s; font-family: inherit;
     }
-    .btn-primary { background: var(--accent); color: white; width: 100%; justify-content: center; }
+    .btn-primary  { background: var(--accent); color: white; width: 100%; justify-content: center; }
     .btn-primary:hover { background: #4f46e5; }
     .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
     .btn-download { background: var(--green); color: white; width: 100%; justify-content: center; margin-top: 14px; }
     .btn-download:hover { background: #16a34a; }
+    .btn-discover { background: var(--yellow); color: #1e293b; width: 100%; justify-content: center; }
+    .btn-discover:hover { background: #ca8a04; }
+    .btn-discover:disabled { opacity: .5; cursor: not-allowed; }
 
-    /* ── progress ── */
     .progress-wrap { margin: 20px 0; display: none; }
     .progress-bar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; }
     .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width .4s; }
@@ -104,10 +77,8 @@
     .step.active { color: var(--accent2); }
     .step.done { color: var(--green); }
 
-    /* ── error ── */
     .error-box { background: #450a0a; border: 1px solid var(--red); border-radius: 8px; padding: 12px 16px; font-size: 0.85rem; color: #fca5a5; margin-top: 14px; display: none; }
 
-    /* ── results ── */
     .results { display: none; }
     .tab-bar { display: flex; gap: 4px; margin-bottom: 20px; flex-wrap: wrap; }
     .tab {
@@ -119,24 +90,21 @@
     .tab-content { display: none; }
     .tab-content.active { display: block; }
 
-    /* ── info table ── */
     .info-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     .info-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
     .info-table td:first-child { color: var(--muted); width: 38%; font-weight: 500; white-space: nowrap; }
     .info-table tr:last-child td { border-bottom: none; }
 
-    /* ── tag ── */
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
     .tag { background: var(--surface2); color: var(--accent2); border-radius: 5px; padding: 3px 10px; font-size: 0.76rem; font-weight: 500; }
     .tag.green { background: #052e16; color: var(--green); }
     .tag.yellow { background: #422006; color: var(--yellow); }
+    .tag.ai { background: #1e1b4b; color: var(--accent2); }
+    .tag.web3 { background: #422006; color: var(--yellow); }
+    .tag.other { background: var(--surface2); color: var(--muted); }
 
-    /* ── idea cards ── */
     .ideas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-    .idea-card {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-      padding: 18px; transition: border-color .2s;
-    }
+    .idea-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
     .idea-card.selected { border-color: var(--green); background: #052e16; }
     .idea-card h3 { font-size: 0.95rem; margin-bottom: 10px; }
     .idea-card .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; margin-bottom: 8px; }
@@ -145,23 +113,50 @@
     .idea-meta { font-size: 0.8rem; color: var(--muted); margin: 6px 0 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
     .idea-val { font-size: 0.82rem; line-height: 1.5; }
 
-    /* ── asset text ── */
     .asset-block {
       background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
       padding: 18px; font-size: 0.82rem; line-height: 1.7; white-space: pre-wrap;
       font-family: 'Fira Code', 'Courier New', monospace; max-height: 480px; overflow-y: auto;
     }
-    .asset-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
 
-    /* ── checklist ── */
     .checklist { display: flex; flex-direction: column; gap: 8px; }
-    .check-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; cursor: pointer; transition: background .2s; }
+    .check-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
     .check-item:hover { background: var(--surface2); }
     .check-item input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--green); flex-shrink: 0; cursor: pointer; }
     .check-item.checked { background: #052e16; border-color: var(--green); color: var(--green); }
     .check-item label { cursor: pointer; flex: 1; }
 
-    /* ── scrollbar ── */
+    /* ── discover ── */
+    .discover-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; text-align: center; }
+    .stat-card .num { font-size: 2rem; font-weight: 700; }
+    .stat-card .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .stat-card.ai   .num { color: var(--accent2); }
+    .stat-card.web3 .num { color: var(--yellow); }
+    .stat-card.other .num { color: var(--muted); }
+
+    .section-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 16px; border-radius: 8px; margin: 20px 0 12px;
+      font-weight: 700; font-size: 0.95rem;
+    }
+    .section-header.ai   { background: #1e1b4b; border: 1px solid var(--accent); color: var(--accent2); }
+    .section-header.web3 { background: #422006; border: 1px solid var(--yellow); color: var(--yellow); }
+    .section-header.other { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+
+    .hack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    .hack-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; transition: border-color .2s;
+    }
+    .hack-card:hover { border-color: var(--accent); }
+    .hack-card h4 { font-size: 0.9rem; margin-bottom: 8px; }
+    .hack-card .hc-row { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin: 4px 0; }
+    .hack-card .hc-row span { color: var(--text); }
+    .hack-card .hc-desc { font-size: 0.78rem; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+    .hack-card a { color: var(--accent2); font-size: 0.75rem; text-decoration: none; display: inline-block; margin-top: 8px; }
+    .hack-card a:hover { text-decoration: underline; }
+
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: var(--bg); }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
@@ -175,18 +170,24 @@
   <div class="logo">🏆</div>
   <div>
     <h1>Hackathon Planner <span>AI</span></h1>
-    <p>Paste a hackathon URL — get ideas, assets, and an Excel planner in seconds</p>
+    <p>Discover hackathons · Generate ideas · Export Excel planner</p>
   </div>
 </header>
 
+<!-- page nav -->
+<div class="page-nav">
+  <button class="page-tab active" onclick="switchPage('planner', this)">⚡ Planner</button>
+  <button class="page-tab" onclick="switchPage('discover', this)">🔍 Discover Hackathons</button>
+</div>
+
+<!-- ══════════════ PAGE: PLANNER ══════════════ -->
+<div class="page active" id="page-planner">
 <div class="container">
   <div class="grid">
 
-    <!-- ── sidebar ── -->
     <div>
       <div class="card">
         <h2>⚡ Generate Plan</h2>
-
         <div class="field">
           <label>Hackathon Name</label>
           <input id="name" type="text" placeholder="e.g. ETHGlobal Bangkok 2025" />
@@ -196,7 +197,7 @@
           <input id="url" type="url" placeholder="https://ethglobal.com/events/..." />
         </div>
         {% if not has_server_key %}
-        <div class="field" id="apiKeyField">
+        <div class="field">
           <label>Anthropic API Key</label>
           <input id="apiKey" type="password" placeholder="sk-ant-..." />
           <div class="hint">Key is never stored — used only for this request.</div>
@@ -209,7 +210,7 @@
 
         <div class="progress-wrap" id="progressWrap">
           <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
-          <div class="steps" id="steps">
+          <div class="steps">
             <div class="step" id="s1"><div class="dot"></div>Fetching hackathon page…</div>
             <div class="step" id="s2"><div class="dot"></div>Extracting details with AI…</div>
             <div class="step" id="s3"><div class="dot"></div>Generating project ideas…</div>
@@ -217,16 +218,13 @@
             <div class="step" id="s5"><div class="dot"></div>Done!</div>
           </div>
         </div>
-
         <div class="error-box" id="errorBox"></div>
-
         <button class="btn btn-download" id="downloadBtn" onclick="downloadExcel()" style="display:none">
           📥 Download Excel Planner
         </button>
       </div>
     </div>
 
-    <!-- ── main results ── -->
     <div class="results" id="results">
       <div class="tab-bar">
         <button class="tab active" onclick="switchTab('overview',this)">📋 Overview</button>
@@ -237,70 +235,120 @@
         <button class="tab" onclick="switchTab('submission',this)">📤 Submission</button>
         <button class="tab" onclick="switchTab('checklist',this)">✅ Checklist</button>
       </div>
-
-      <!-- Overview -->
       <div class="tab-content active" id="tab-overview">
-        <div class="card">
-          <h2>📋 Hackathon Overview</h2>
-          <table class="info-table" id="overviewTable"></table>
-        </div>
+        <div class="card"><h2>📋 Hackathon Overview</h2><table class="info-table" id="overviewTable"></table></div>
       </div>
-
-      <!-- Ideas -->
       <div class="tab-content" id="tab-ideas">
-        <div class="card">
-          <h2>💡 Project Ideas</h2>
-          <div class="ideas-grid" id="ideasGrid"></div>
-        </div>
+        <div class="card"><h2>💡 Project Ideas</h2><div class="ideas-grid" id="ideasGrid"></div></div>
       </div>
-
-      <!-- Pitch -->
       <div class="tab-content" id="tab-pitch">
-        <div class="card">
-          <h2>🎯 Elevator Pitch</h2>
-          <div class="asset-block" id="pitchBlock"></div>
-        </div>
+        <div class="card"><h2>🎯 Elevator Pitch</h2><div class="asset-block" id="pitchBlock"></div></div>
       </div>
-
-      <!-- README -->
       <div class="tab-content" id="tab-readme">
-        <div class="card">
-          <h2>📝 GitHub README</h2>
-          <div class="asset-block" id="readmeBlock"></div>
-        </div>
+        <div class="card"><h2>📝 GitHub README</h2><div class="asset-block" id="readmeBlock"></div></div>
       </div>
-
-      <!-- Video Script -->
       <div class="tab-content" id="tab-video">
-        <div class="card">
-          <h2>🎬 Demo Video Script</h2>
-          <div class="asset-block" id="videoBlock"></div>
-        </div>
+        <div class="card"><h2>🎬 Demo Video Script</h2><div class="asset-block" id="videoBlock"></div></div>
       </div>
-
-      <!-- Submission -->
       <div class="tab-content" id="tab-submission">
-        <div class="card">
-          <h2>📤 Submission Description</h2>
-          <div class="asset-block" id="submissionBlock"></div>
-        </div>
+        <div class="card"><h2>📤 Submission Description</h2><div class="asset-block" id="submissionBlock"></div></div>
       </div>
-
-      <!-- Checklist -->
       <div class="tab-content" id="tab-checklist">
-        <div class="card">
-          <h2>✅ Submission Checklist</h2>
-          <div class="checklist" id="checklistDiv"></div>
-        </div>
+        <div class="card"><h2>✅ Submission Checklist</h2><div class="checklist" id="checklistDiv"></div></div>
       </div>
-    </div><!-- /results -->
+    </div>
 
   </div>
 </div>
+</div>
+
+<!-- ══════════════ PAGE: DISCOVER ══════════════ -->
+<div class="page" id="page-discover">
+<div class="container">
+  <div class="grid">
+
+    <div>
+      <div class="card">
+        <h2>🔍 Discover Hackathons</h2>
+        <p style="font-size:.83rem;color:var(--muted);margin-bottom:18px;line-height:1.6">
+          AI agent scrapes Devpost, Lablab, ETHGlobal, MLH, DoraHacks and categorizes every hackathon as <strong style="color:var(--accent2)">AI</strong> or <strong style="color:var(--yellow)">Web3</strong>.
+        </p>
+
+        {% if not has_server_key %}
+        <div class="field">
+          <label>Anthropic API Key</label>
+          <input id="discApiKey" type="password" placeholder="sk-ant-..." />
+        </div>
+        {% endif %}
+
+        <button class="btn btn-discover" id="discoverBtn" onclick="discover()">
+          <span id="discIcon">🔍</span> <span id="discText">Scrape &amp; Categorize</span>
+        </button>
+
+        <div class="progress-wrap" id="discProgressWrap">
+          <div class="progress-bar"><div class="progress-fill" id="discProgressFill" style="width:0%"></div></div>
+          <div class="steps">
+            <div class="step" id="ds1"><div class="dot"></div>Scraping Devpost…</div>
+            <div class="step" id="ds2"><div class="dot"></div>Scraping Lablab.ai…</div>
+            <div class="step" id="ds3"><div class="dot"></div>Scraping ETHGlobal…</div>
+            <div class="step" id="ds4"><div class="dot"></div>Scraping MLH &amp; DoraHacks…</div>
+            <div class="step" id="ds5"><div class="dot"></div>Categorizing with AI…</div>
+            <div class="step" id="ds6"><div class="dot"></div>Done!</div>
+          </div>
+        </div>
+
+        <div class="error-box" id="discErrorBox"></div>
+
+        <button class="btn btn-download" id="discDownloadBtn" onclick="downloadDiscover()" style="display:none">
+          📥 Download Excel (AI + Web3 sheets)
+        </button>
+      </div>
+    </div>
+
+    <!-- results -->
+    <div id="discResults" style="display:none">
+      <div class="discover-stats">
+        <div class="stat-card ai">
+          <div class="num" id="statAI">0</div>
+          <div class="lbl">🤖 AI Hackathons</div>
+        </div>
+        <div class="stat-card web3">
+          <div class="num" id="statWeb3">0</div>
+          <div class="lbl">⛓️ Web3 Hackathons</div>
+        </div>
+        <div class="stat-card other">
+          <div class="num" id="statOther">0</div>
+          <div class="lbl">📦 Other</div>
+        </div>
+      </div>
+
+      <div class="section-header ai">🤖 AI Hackathons</div>
+      <div class="hack-grid" id="aiGrid"></div>
+
+      <div class="section-header web3">⛓️ Web3 Hackathons</div>
+      <div class="hack-grid" id="web3Grid"></div>
+
+      <div class="section-header other">📦 Other</div>
+      <div class="hack-grid" id="otherGrid"></div>
+    </div>
+
+  </div>
+</div>
+</div>
 
 <script>
-let savedData = null;
+let savedData      = null;
+let savedDiscover  = null;
 
+/* ── page navigation ── */
+function switchPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.page-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* ── planner tabs ── */
 function switchTab(id, btn) {
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -308,6 +356,7 @@ function switchTab(id, btn) {
   btn.classList.add('active');
 }
 
+/* ── planner steps ── */
 function setStep(n) {
   for (let i = 1; i <= 5; i++) {
     const el = document.getElementById('s' + i);
@@ -318,95 +367,151 @@ function setStep(n) {
   document.getElementById('progressFill').style.width = ((n-1)/4*100) + '%';
 }
 
+/* ── planner generate ── */
 async function generate() {
-  const name   = document.getElementById('name').value.trim();
-  const url    = document.getElementById('url').value.trim();
+  const name     = document.getElementById('name').value.trim();
+  const url      = document.getElementById('url').value.trim();
   const apiKeyEl = document.getElementById('apiKey');
-  const apiKey = apiKeyEl ? apiKeyEl.value.trim() : '';
+  const apiKey   = apiKeyEl ? apiKeyEl.value.trim() : '';
 
-  if (!name || !url) {
-    showError('Please fill in hackathon name and URL.');
-    return;
-  }
-  if (apiKeyEl && !apiKey) {
-    showError('Please enter your Anthropic API key.');
-    return;
-  }
+  if (!name || !url) { showError('planner', 'Please fill in hackathon name and URL.'); return; }
+  if (apiKeyEl && !apiKey) { showError('planner', 'Please enter your Anthropic API key.'); return; }
 
-  const btn = document.getElementById('generateBtn');
-  btn.disabled = true;
-  document.getElementById('btnIcon').textContent = '⏳';
-  document.getElementById('btnText').textContent  = 'Generating…';
+  setBtn('generateBtn','btnIcon','btnText','⏳','Generating…',true);
   document.getElementById('progressWrap').style.display = 'block';
   document.getElementById('errorBox').style.display = 'none';
   document.getElementById('downloadBtn').style.display = 'none';
   document.getElementById('results').style.display = 'none';
   setStep(1);
 
-  // simulate step progression while waiting
-  let stepInterval = null;
-  let currentStep = 1;
-  stepInterval = setInterval(() => {
-    if (currentStep < 4) { currentStep++; setStep(currentStep); }
-  }, 8000);
+  let step = 1;
+  const interval = setInterval(() => { if (step < 4) { step++; setStep(step); } }, 8000);
 
   try {
-    const res = await fetch('/api/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, url, api_key: apiKey })
-    });
-    clearInterval(stepInterval);
+    const res  = await fetch('/api/generate', { method:'POST', headers:{'Content-Type':'application/json'},
+                              body: JSON.stringify({ name, url, api_key: apiKey }) });
+    clearInterval(interval);
     const data = await res.json();
-    if (!res.ok) { showError(data.error || 'Unknown error'); resetBtn(); return; }
+    if (!res.ok) { showError('planner', data.error || 'Unknown error'); setBtn('generateBtn','btnIcon','btnText','🚀','Generate Plan',false); return; }
 
     setStep(5);
     document.getElementById('progressFill').style.width = '100%';
     savedData = { name, url, details: data.details, ideas: data.ideas, assets: data.assets };
-    renderResults(data, name);
+    renderResults(data);
     document.getElementById('results').style.display = 'block';
     document.getElementById('downloadBtn').style.display = 'flex';
-  } catch (e) {
-    clearInterval(stepInterval);
-    showError('Network error: ' + e.message);
+  } catch(e) { clearInterval(interval); showError('planner', 'Network error: ' + e.message); }
+  setBtn('generateBtn','btnIcon','btnText','🚀','Generate Plan',false);
+}
+
+/* ── discover ── */
+function setDiscStep(n) {
+  for (let i = 1; i <= 6; i++) {
+    const el = document.getElementById('ds' + i);
+    el.classList.remove('active','done');
+    if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
   }
-  resetBtn();
+  document.getElementById('discProgressFill').style.width = ((n-1)/5*100) + '%';
 }
 
-function resetBtn() {
-  const btn = document.getElementById('generateBtn');
-  btn.disabled = false;
-  document.getElementById('btnIcon').textContent = '🚀';
-  document.getElementById('btnText').textContent  = 'Generate Plan';
+async function discover() {
+  const apiKeyEl = document.getElementById('discApiKey');
+  const apiKey   = apiKeyEl ? apiKeyEl.value.trim() : '';
+  if (apiKeyEl && !apiKey) { showError('discover', 'Please enter your Anthropic API key.'); return; }
+
+  setBtn('discoverBtn','discIcon','discText','⏳','Scraping…',true);
+  document.getElementById('discProgressWrap').style.display = 'block';
+  document.getElementById('discErrorBox').style.display = 'none';
+  document.getElementById('discDownloadBtn').style.display = 'none';
+  document.getElementById('discResults').style.display = 'none';
+  setDiscStep(1);
+
+  let step = 1;
+  const interval = setInterval(() => { if (step < 5) { step++; setDiscStep(step); } }, 12000);
+
+  try {
+    const res  = await fetch('/api/discover', { method:'POST', headers:{'Content-Type':'application/json'},
+                              body: JSON.stringify({ api_key: apiKey }) });
+    clearInterval(interval);
+    const data = await res.json();
+    if (!res.ok) { showError('discover', data.error || 'Unknown error'); setBtn('discoverBtn','discIcon','discText','🔍','Scrape & Categorize',false); return; }
+
+    setDiscStep(6);
+    document.getElementById('discProgressFill').style.width = '100%';
+    savedDiscover = data;
+    renderDiscover(data);
+    document.getElementById('discResults').style.display = 'block';
+    document.getElementById('discDownloadBtn').style.display = 'flex';
+  } catch(e) { clearInterval(interval); showError('discover', 'Network error: ' + e.message); }
+  setBtn('discoverBtn','discIcon','discText','🔍','Scrape & Categorize',false);
 }
 
-function showError(msg) {
-  const box = document.getElementById('errorBox');
-  box.textContent = '❌ ' + msg;
-  box.style.display = 'block';
-  document.getElementById('progressWrap').style.display = 'none';
+function renderDiscover(data) {
+  document.getElementById('statAI').textContent    = data.ai.length;
+  document.getElementById('statWeb3').textContent  = data.web3.length;
+  document.getElementById('statOther').textContent = data.other.length;
+  document.getElementById('aiGrid').innerHTML    = data.ai.map(hackCard).join('');
+  document.getElementById('web3Grid').innerHTML  = data.web3.map(hackCard).join('');
+  document.getElementById('otherGrid').innerHTML = data.other.map(hackCard).join('');
 }
 
-function renderResults(data, name) {
-  const d = data.details;
-  const ideas = data.ideas;
-  const assets = data.assets;
+function hackCard(h) {
+  const catCls = h.category === 'AI' ? 'ai' : h.category === 'Web3' ? 'web3' : 'other';
+  const tags   = (h.tags||[]).map(t => `<span class="tag ${catCls}">${t}</span>`).join('');
+  return `
+    <div class="hack-card">
+      <h4>${h.name||''}</h4>
+      <div class="hc-row">Deadline <span>${h.deadline||'N/A'}</span></div>
+      <div class="hc-row">Prize <span>${h.prize||'N/A'}</span></div>
+      <div class="hc-row">Location <span>${h.location||'N/A'}</span></div>
+      <div class="hc-row">Source <span>${h.source||''}</span></div>
+      <div class="tags" style="margin-top:8px">${tags}</div>
+      <div class="hc-desc">${h.description||''}</div>
+      ${h.url ? `<a href="${h.url}" target="_blank">🔗 View Hackathon →</a>` : ''}
+    </div>`;
+}
 
-  // Overview table
-  const rows = [
+async function downloadDiscover() {
+  if (!savedDiscover) return;
+  const res  = await fetch('/api/discover/download', { method:'POST',
+                headers:{'Content-Type':'application/json'}, body: JSON.stringify(savedDiscover) });
+  if (!res.ok) { alert('Download failed'); return; }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'hackathons_' + new Date().toISOString().slice(0,10) + '.xlsx';
+  a.click();
+}
+
+/* ── helpers ── */
+function setBtn(id, iconId, textId, icon, text, disabled) {
+  document.getElementById(id).disabled = disabled;
+  document.getElementById(iconId).textContent = icon;
+  document.getElementById(textId).textContent = text;
+}
+
+function showError(page, msg) {
+  const id = page === 'discover' ? 'discErrorBox' : 'errorBox';
+  const pw = page === 'discover' ? 'discProgressWrap' : 'progressWrap';
+  document.getElementById(id).textContent = '❌ ' + msg;
+  document.getElementById(id).style.display = 'block';
+  document.getElementById(pw).style.display = 'none';
+}
+
+function renderResults(data) {
+  const d = data.details, ideas = data.ideas, assets = data.assets;
+  document.getElementById('overviewTable').innerHTML = [
     ['Organizer', d.organizer], ['Location', d.location],
     ['Event Dates', d.event_dates], ['Team Size', d.team_size],
     ['Eligibility', d.eligibility], ['Summary', d.short_description],
     ['Deadlines', (d.deadlines||[]).join(' · ')],
-    ['Themes', tagsHtml(d.themes, '')],
+    ['Themes', (d.themes||[]).map(t=>`<span class="tag">${t}</span>`).join(' ')],
     ['Prizes', (d.prizes||[]).join(' | ')],
     ['Requirements', (d.submission_requirements||[]).join(' | ')],
     ['Judging', (d.judging_criteria||[]).join(' | ')],
-  ];
-  document.getElementById('overviewTable').innerHTML = rows.map(([k,v]) =>
-    `<tr><td>${k}</td><td>${v||'N/A'}</td></tr>`).join('');
+  ].map(([k,v]) => `<tr><td>${k}</td><td>${v||'N/A'}</td></tr>`).join('');
 
-  // Ideas
   const sel = ideas.selected ?? 0;
   document.getElementById('ideasGrid').innerHTML = (ideas.ideas||[]).map((idea, i) => `
     <div class="idea-card ${i===sel?'selected':''}">
@@ -421,51 +526,33 @@ function renderResults(data, name) {
       <div class="tags">${(idea.tracks||[]).map(t=>`<span class="tag green">${t}</span>`).join('')}</div>
     </div>`).join('');
 
-  // Assets
-  document.getElementById('pitchBlock').textContent       = assets.elevator_pitch || '';
-  document.getElementById('readmeBlock').textContent      = assets.readme || '';
-  document.getElementById('videoBlock').textContent       = assets.video_script || '';
-  document.getElementById('submissionBlock').textContent  = assets.submission_description || '';
+  document.getElementById('pitchBlock').textContent      = assets.elevator_pitch||'';
+  document.getElementById('readmeBlock').textContent     = assets.readme||'';
+  document.getElementById('videoBlock').textContent      = assets.video_script||'';
+  document.getElementById('submissionBlock').textContent = assets.submission_description||'';
 
-  // Checklist
-  const std = [
-    'Project title and tagline written',
-    'Team member profiles linked on Devpost',
-    'GitHub repository set to public',
-    'Demo video uploaded (YouTube / Loom)',
-    'Working live demo URL added',
-    'Submission description filled in',
-    'Correct tracks / categories selected',
-    'All required Devpost fields completed',
-    'Submitted before deadline',
-  ];
+  const std = ['Project title and tagline written','Team member profiles linked on Devpost',
+    'GitHub repository set to public','Demo video uploaded (YouTube / Loom)',
+    'Working live demo URL added','Submission description filled in',
+    'Correct tracks / categories selected','All required Devpost fields completed','Submitted before deadline'];
   const all = [...new Set([...(assets.checklist||[]), ...std])];
-  document.getElementById('checklistDiv').innerHTML = all.map((item, i) => `
+  document.getElementById('checklistDiv').innerHTML = all.map((item,i) => `
     <div class="check-item" id="ci${i}" onclick="toggleCheck(${i})">
       <input type="checkbox" id="cb${i}" />
       <label for="cb${i}">${item}</label>
     </div>`).join('');
 }
 
-function tagsHtml(arr, cls) {
-  if (!arr||!arr.length) return 'N/A';
-  return arr.map(t=>`<span class="tag ${cls}">${t}</span>`).join(' ');
-}
-
 function toggleCheck(i) {
   const cb = document.getElementById('cb'+i);
-  const ci = document.getElementById('ci'+i);
   cb.checked = !cb.checked;
-  ci.classList.toggle('checked', cb.checked);
+  document.getElementById('ci'+i).classList.toggle('checked', cb.checked);
 }
 
 async function downloadExcel() {
   if (!savedData) return;
-  const res = await fetch('/api/download', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(savedData)
-  });
+  const res  = await fetch('/api/download', { method:'POST',
+                headers:{'Content-Type':'application/json'}, body: JSON.stringify(savedData) });
   if (!res.ok) { alert('Download failed'); return; }
   const blob = await res.blob();
   const a = document.createElement('a');
