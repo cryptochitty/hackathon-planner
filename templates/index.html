@@ -195,11 +195,13 @@
           <label>Hackathon Website URL</label>
           <input id="url" type="url" placeholder="https://ethglobal.com/events/..." />
         </div>
-        <div class="field">
+        {% if not has_server_key %}
+        <div class="field" id="apiKeyField">
           <label>Anthropic API Key</label>
           <input id="apiKey" type="password" placeholder="sk-ant-..." />
           <div class="hint">Key is never stored — used only for this request.</div>
         </div>
+        {% endif %}
 
         <button class="btn btn-primary" id="generateBtn" onclick="generate()">
           <span id="btnIcon">🚀</span> <span id="btnText">Generate Plan</span>
@@ -319,10 +321,15 @@ function setStep(n) {
 async function generate() {
   const name   = document.getElementById('name').value.trim();
   const url    = document.getElementById('url').value.trim();
-  const apiKey = document.getElementById('apiKey').value.trim();
+  const apiKeyEl = document.getElementById('apiKey');
+  const apiKey = apiKeyEl ? apiKeyEl.value.trim() : '';
 
-  if (!name || !url || !apiKey) {
-    showError('Please fill in all fields.');
+  if (!name || !url) {
+    showError('Please fill in hackathon name and URL.');
+    return;
+  }
+  if (apiKeyEl && !apiKey) {
+    showError('Please enter your Anthropic API key.');
     return;
   }
 

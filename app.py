@@ -327,7 +327,8 @@ def build_excel(name, url, details, ideas_data, assets):
 # ── routes ────────────────────────────────────────────────────────────────────
 @app.route("/")
 def index():
-    return render_template("index.html")
+    has_server_key = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+    return render_template("index.html", has_server_key=has_server_key)
 
 @app.route("/api/generate", methods=["POST"])
 def generate():
